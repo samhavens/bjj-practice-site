@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>kids bjj playlist</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <style>
+    :root { --bg:#fff; --ink:#111; --muted:#6b7280; --accent:#111; --card:#f5f5f5; }
+    html, body { margin:0; padding:0; background:var(--bg); color:var(--ink); font-family: -apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Helvetica,Arial,sans-serif; }
+    header { position:sticky; top:0; background:#fff; border-bottom:1px solid #e5e7eb; z-index: 9; }
+    .bar { display:flex; align-items:center; justify-content:space-between; padding:10px 12px; gap:8px; }
+    .title { font-weight:700; font-size:18px; letter-spacing:0.2px; }
+    .btn { border:1px solid #111; background:#111; color:#fff; padding:8px 12px; border-radius:10px; font-weight:600; font-size:14px; }
+    .btn.ghost { background:#fff; color:#111; }
+    .btn.small { padding:6px 10px; font-size:13px; }
+    .grid { display:grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap:12px; padding:12px; }
+    .card { background:var(--card); border-radius:14px; overflow:hidden; border: 1px solid #e5e7eb; box-shadow: 0 1px 0 rgba(0,0,0,0.02); }
+    .thumb { width:100%; aspect-ratio:16/9; background:#ddd; display:block; }
+    .meta { padding:10px; display:flex; align-items:center; justify-content:space-between; gap:6px; }
+    .name { font-weight:600; font-size:14px; line-height:1.2; }
+    .count { font-size:12px; color:var(--muted); }
+    dialog#player { width: 100%; max-width: 860px; border: none; border-radius:16px; padding:0; }
+    .player-wrap { position:relative; background:#000; }
+    .player-wrap iframe { width:100%; height: calc(100vw * 9/16); max-height: 60vh; display:block; border:0; }
+    .player-bar { display:flex; gap:8px; align-items:center; justify-content:space-between; padding:10px 12px; border-top:1px solid #e5e7eb; background:#fff; }
+    .parent { display:none; border-top:1px dashed #e5e7eb; padding:10px 12px; background:#fff; }
+    .row { display:flex; gap:8px; margin:6px 0; }
+    input[type=text] { flex:1; padding:10px 12px; border-radius:10px; border:1px solid #d1d5db; }
+    .footer { padding:12px; color:var(--muted); font-size:12px; text-align:center; }
+    @media (min-width: 700px) {
+      .player-wrap iframe { height: 484px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="bar">
+      <div class="title">kids bjj playlist</div>
+      <div style="display:flex; gap:8px;">
+        <button class="btn small" id="shuffle">shuffle</button>
+        <button class="btn small ghost" id="reset">reset counts</button>
+        <button class="btn small ghost" id="parent">parent</button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="grid" id="grid"></div>
+    <div class="footer">
+      privacy‑enhanced embeds (youtube‑nocookie). counts saved locally on this device.
+    </div>
+  </main>
+
+  <dialog id="player">
+    <div class="player-wrap"><iframe id="yt" allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
+    <div class="player-bar">
+      <div id="nowPlaying" style="font-weight:600; font-size:14px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:60%;">—</div>
+      <div style="display:flex; gap:8px;">
+        <button class="btn small ghost" id="markWatched">mark watched</button>
+        <button class="btn small" id="close">close</button>
+      </div>
+    </div>
+    <div class="parent" id="parentPanel">
+      <div class="row">
+        <input type="text" id="newUrl" placeholder="paste youtube url" />
+        <input type="text" id="newTitle" placeholder="short title (e.g., hip‑bump sweep)" />
+        <button class="btn small" id="add">add</button>
+      </div>
+      <div class="row">
+        <button class="btn small ghost" id="exportBtn">export list</button>
+        <button class="btn small ghost" id="importBtn">import list</button>
+        <button class="btn small ghost" id="deleteBtn">delete video</button>
+      </div>
+      <div style="font-size:12px; color:#6b7280;">parent mode: tap a card to play (so delete can target current). export/import copies json via clipboard.</div>
+    </div>
+  </dialog>
+
+  <script>
+    const qs = s => document.querySelector(s);
+
+    const LS_KEYS = { videos: 'kids-bjj-videos-v1', counts: 'kids-bjj-counts-v1' };
+    const DEFAULTS = {
+      parentPin: '4321',
+      videos: [{"id": "TBXP5w1Nu1k", "title": "guard pull (safe) – you're not doomed under crossface — sbg pdx"}, {"id": "Xho4TLLx_Kg", "title": "guard pull → scissor sweep (points & strategy) — sbg pdx"}, {"id": "4mj2Y7VTuMo", "title": "guard pull → tripod sweep (intro) — sbg pdx"}, {"id": "KzEoF49h-Ic", "title": "ankle pick (nogi) — chewjitsu"}, {"id": "G499sHSEk3o", "title": "osoto gari basics — shintaro higashi"}, {"id": "7igJLHdcg1I", "title": "double‑leg (head‑inside) — lachlan giles / absolute mma"}, {"id": "KdiebUfgQ98", "title": "upright guard 101 (passing principles) — matt thornton / sbg pdx"}, {"id": "spL-Jx77kuI", "title": "principled approach to passing open guard — sbg pdx"}, {"id": "Z5h5SQP2eYM", "title": "double‑lapel knee‑cut pass — sbg content"}, {"id": "MKKo5N_zBGY", "title": "toreando / bullfighter pass — bjj basics"}, {"id": "aywRab9xQWY", "title": "knee‑on‑belly essentials (nogi) — matt thornton / sbg pdx"}, {"id": "PjLQtKaMqYI", "title": "knee‑on‑belly fundamentals (gi) — sbg (phillipe gentry)"}, {"id": "BlKFTGpznsE", "title": "scissor sweep: always get on top — sbg pdx"}, {"id": "hm2WprUvKBU", "title": "hip‑bump sweep: use your legs — matt thornton / sbg"}, {"id": "R79gH7mxdFQ", "title": "hip‑bump sweep: quick demo — sbg pdx"}, {"id": "H9d7QiXhuws", "title": "double‑ankle sweep: 3 mistakes (fixes) — sbg pdx"}, {"id": "UQgjc4Z1PSU", "title": "double‑ankle sweep (classic) — lucas lepri"}, {"id": "ZruKXPvOYts", "title": "cross‑collar choke details — matt thornton / sbg pdx"}, {"id": "ibDZrtYfZBc", "title": "armbar from high mount (low‑risk) — sbg pdx"}, {"id": "WDIUeCp_6dY", "title": "armbar from closed guard — sbg pdx"}, {"id": "Kyp3Qb7YzVI", "title": "triangle choke (principles) — sbg pdx (teach NO head‑pull)"}, {"id": "X5OrEPQCrjk", "title": "rear naked choke finishing — lachlan giles / absolute"}, {"id": "XFq4bZyNeLg", "title": "elbow‑knee escape: essential details — matt thornton / sbg"}, {"id": "OLkWfc12jZg", "title": "bridge & roll (upa): why it fails — matt thornton / sbg"}, {"id": "p_c8rQ5TE5Y", "title": "ultimate upa (beating hooks) — matt thornton / sbg"}, {"id": "TBXP5w1Nu1k", "title": "a1) guard pull (contact first) — sbg pdx"}, {"id": "BlKFTGpznsE", "title": "a2) scissor sweep — sbg pdx"}, {"id": "xGEzKBnDa7o", "title": "a3) cross‑collar choke — sbg pdx (perfect the craft)"}, {"id": "TBXP5w1Nu1k", "title": "b1) guard pull (contact first) — sbg pdx"}, {"id": "hm2WprUvKBU", "title": "b2) hip‑bump sweep — matt thornton / sbg"}, {"id": "ibDZrtYfZBc", "title": "b3) armbar from mount — sbg pdx"}, {"id": "KzEoF49h-Ic", "title": "c1) ankle pick — chewjitsu"}, {"id": "Z5h5SQP2eYM", "title": "c2) knee‑cut pass — sbg"}, {"id": "aywRab9xQWY", "title": "c3) knee‑on‑belly — sbg pdx"}, {"id": "MKKo5N_zBGY", "title": "d1) toreando pass — basics"}, {"id": "aywRab9xQWY", "title": "d2) knee‑on‑belly — sbg pdx"}, {"id": "WxT0zgZM9Xk", "title": "d3) gift‑wrap (americana threat) — sbg pdx"}, {"id": "X5OrEPQCrjk", "title": "d4) rear naked choke — lachlan giles"}, {"id": "H9d7QiXhuws", "title": "e1) they stand: double‑ankle sweep (fixes) — sbg pdx"}, {"id": "UQgjc4Z1PSU", "title": "e2) double‑ankle sweep (classic) — lepri"}, {"id": "Z5h5SQP2eYM", "title": "e3) knee‑cut to finish — sbg"}]
+    };
+
+    const YT_HOST = 'https://www.youtube-nocookie.com';
+    const THUMB = id => `https://i.ytimg.com/vi/${id}/hqdefault.jpg`;
+    const EMBED = id => `${YT_HOST}/embed/${id}?rel=0&modestbranding=1&playsinline=1&enablejsapi=1`;
+
+    let videos = JSON.parse(localStorage.getItem(LS_KEYS.videos) || 'null') || DEFAULTS.videos;
+    let counts = JSON.parse(localStorage.getItem(LS_KEYS.counts) || '{}');
+    let parentMode = false;
+    let current = null;
+
+    function save() { localStorage.setItem(LS_KEYS.videos, JSON.stringify(videos)); }
+    function saveCounts() { localStorage.setItem(LS_KEYS.counts, JSON.stringify(counts)); }
+
+    function parseYouTubeId(url) {
+      try {
+        if (!url) return null;
+        url = url.trim();
+        if (/^[-_a-zA-Z0-9]{11}$/.test(url)) return url;
+        const u = new URL(url);
+        if (u.hostname.includes('youtu.be')) return u.pathname.slice(1);
+        if (u.searchParams.get('v')) return u.searchParams.get('v');
+        const m = u.pathname.match(/\/embed\/([\w-]{11})/);
+        if (m) return m[1];
+      } catch(e) { }
+      return null;
+    }
+
+    function render() {
+      const g = qs('#grid');
+      g.innerHTML = '';
+      videos.forEach((v, i) => {
+        const c = document.createElement('div');
+        c.className = 'card';
+        c.dataset.index = i;
+        c.innerHTML = `
+          <img class="thumb" src="${THUMB(v.id)}" alt="thumbnail">
+          <div class="meta">
+            <div class="name">${v.title || 'untitled'}</div>
+            <div class="count">watched ×${counts[v.id] || 0}</div>
+          </div>
+        `;
+        c.addEventListener('click', () => { openPlayer(v); });
+        g.appendChild(c);
+      });
+    }
+
+    function openPlayer(v) {
+      current = v;
+      qs('#nowPlaying').textContent = v.title || '—';
+      const f = qs('#yt');
+      f.src = EMBED(v.id);
+      qs('#player').showModal();
+    }
+
+    function closePlayer() { const f = qs('#yt'); f.src = 'about:blank'; qs('#player').close(); }
+
+    function incCount(id) { counts[id] = (counts[id] || 0) + 1; saveCounts(); render(); }
+
+    window.addEventListener('message', (e) => {
+      if (!e.origin.includes('youtube')) return;
+      try {
+        const data = typeof e.data === 'string' ? JSON.parse(e.data) : e.data;
+        if (data && data.event === 'onStateChange' && data.info === 0 && current) incCount(current.id);
+        else if (data && data.event === 'infoDelivery' && data.info && data.info.playerState === 0 && current) incCount(current.id);
+      } catch (err) { /* ignore */ }
+    });
+
+    qs('#close').addEventListener('click', () => closePlayer());
+    qs('#markWatched').addEventListener('click', () => { if (current) incCount(current.id); });
+    qs('#reset').addEventListener('click', () => { if (confirm('reset watch counts on this device?')) { counts = {}; saveCounts(); render(); } });
+    qs('#shuffle').addEventListener('click', () => { if (videos.length) openPlayer(videos[Math.floor(Math.random()*videos.length)]); });
+
+    const parentPanel = qs('#parentPanel');
+    function toggleParent() {
+      if (parentPanel.style.display === 'block') { parentPanel.style.display = 'none'; return; }
+      const pin = prompt('enter parent pin (default 4321)');
+      if (pin === (localStorage.getItem('kids-bjj-pin') || '4321')) parentPanel.style.display = 'block';
+      else alert('nope');
+    }
+    qs('#parent').addEventListener('click', toggleParent);
+
+    qs('#add').addEventListener('click', () => {
+      const url = qs('#newUrl').value.trim();
+      const title = qs('#newTitle').value.trim();
+      const id = parseYouTubeId(url);
+      if (!id) return alert('could not parse youtube url');
+      if (!title) return alert('title?');
+      videos.push({ id, title }); save(); render();
+      qs('#newUrl').value=''; qs('#newTitle').value='';
+    });
+
+    qs('#deleteBtn').addEventListener('click', () => {
+      if (!current) return alert('open a video first, then delete');
+      const i = videos.findIndex(v => v.id === current.id);
+      if (i>=0 && confirm('delete this video from list?')) { videos.splice(i,1); save(); closePlayer(); render(); }
+    });
+
+    qs('#exportBtn').addEventListener('click', async () => {
+      const payload = { videos, counts };
+      const txt = JSON.stringify(payload, null, 2);
+      try { await navigator.clipboard.writeText(txt); alert('copied to clipboard'); }
+      catch(e) { prompt('copy this json', txt); }
+    });
+
+    qs('#importBtn').addEventListener('click', async () => {
+      const txt = prompt('paste json from export here');
+      if (!txt) return;
+      try {
+        const obj = JSON.parse(txt);
+        if (Array.isArray(obj.videos)) { videos = obj.videos; save(); }
+        if (obj.counts && typeof obj.counts === 'object') { counts = obj.counts; saveCounts(); }
+        render();
+      } catch(e) { alert('bad json'); }
+    });
+
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('./service-worker.js');
+    render();
+  </script>
+</body>
+</html>
