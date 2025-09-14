@@ -9,7 +9,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <style>
-    :root { --bg:#fff; --ink:#111; --muted:#6b7280; --accent:#111; --card:#f5f5f5; }
+    :root { --bg:#fff; --ink:#111; --muted:#6b7280; --accent:#111; --card:#f7f7f7; }
     html, body { margin:0; padding:0; background:var(--bg); color:var(--ink); font-family: -apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Helvetica,Arial,sans-serif; }
     header { position:sticky; top:0; background:#fff; border-bottom:1px solid #e5e7eb; z-index: 9; }
     .bar { display:flex; align-items:center; justify-content:space-between; padding:10px 12px; gap:8px; }
@@ -17,8 +17,17 @@
     .btn { border:1px solid #111; background:#111; color:#fff; padding:8px 12px; border-radius:10px; font-weight:600; font-size:14px; }
     .btn.ghost { background:#fff; color:#111; }
     .btn.small { padding:6px 10px; font-size:13px; }
-    .grid { display:grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap:12px; padding:12px; }
-    .card { background:var(--card); border-radius:14px; overflow:hidden; border: 1px solid #e5e7eb; box-shadow: 0 1px 0 rgba(0,0,0,0.02); }
+    main { padding: 8px 12px 80px; }
+    .sections { display:flex; flex-direction:column; gap:10px; }
+    details.section { border:1px solid #e5e7eb; border-radius:14px; background:var(--card); overflow:clip; }
+    details.section:not([open]) .grid { display:none; }
+    summary { list-style:none; cursor:pointer; padding:12px 14px; font-weight:700; display:flex; align-items:center; justify-content:space-between; }
+    summary::-webkit-details-marker { display:none; }
+    .chev { transition: transform .15s ease; margin-left:8px; }
+    details[open] .chev { transform: rotate(90deg); }
+    .sub { color:var(--muted); font-weight:500; font-size:12px; margin-left:6px; }
+    .grid { display:grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap:12px; padding:0 12px 12px; }
+    .card { background:#fff; border-radius:14px; overflow:hidden; border: 1px solid #e5e7eb; box-shadow: 0 1px 0 rgba(0,0,0,0.02); }
     .thumb { width:100%; aspect-ratio:16/9; background:#ddd; display:block; }
     .meta { padding:10px; display:flex; align-items:center; justify-content:space-between; gap:6px; }
     .name { font-weight:600; font-size:14px; line-height:1.2; }
@@ -31,6 +40,7 @@
     .row { display:flex; gap:8px; margin:6px 0; }
     input[type=text] { flex:1; padding:10px 12px; border-radius:10px; border:1px solid #d1d5db; }
     .footer { padding:12px; color:var(--muted); font-size:12px; text-align:center; }
+    .pill { font-size:11px; padding:2px 8px; border-radius:999px; border:1px solid #e5e7eb; background:#fff; color:#333; margin-left:8px; }
     @media (min-width: 700px) {
       .player-wrap iframe { height: 484px; }
     }
@@ -49,7 +59,7 @@
   </header>
 
   <main>
-    <div class="grid" id="grid"></div>
+    <div class="sections" id="sections"></div>
     <div class="footer">
       privacy‑enhanced embeds (youtube‑nocookie). counts saved locally on this device.
     </div>
@@ -75,17 +85,40 @@
         <button class="btn small ghost" id="importBtn">import list</button>
         <button class="btn small ghost" id="deleteBtn">delete video</button>
       </div>
-      <div style="font-size:12px; color:#6b7280;">parent mode: tap a card to play (so delete can target current). export/import copies json via clipboard.</div>
+      <div style="font-size:12px; color:#6b7280;">parent mode: tap a card to play (so delete can target current). export/import copies json via clipboard. new videos appear in "uncategorized".</div>
     </div>
   </dialog>
 
   <script>
     const qs = s => document.querySelector(s);
+    const qsa = s => Array.from(document.querySelectorAll(s));
 
+    // storage keys (unchanged for backward-compat)
     const LS_KEYS = { videos: 'kids-bjj-videos-v1', counts: 'kids-bjj-counts-v1' };
+
+    // seed list (same as your file) for first-time load only:
     const DEFAULTS = {
       parentPin: '4321',
-      videos: [{"id": "TBXP5w1Nu1k", "title": "guard pull (safe) – you're not doomed under crossface — sbg pdx"}, {"id": "Xho4TLLx_Kg", "title": "guard pull → scissor sweep (points & strategy) — sbg pdx"}, {"id": "4mj2Y7VTuMo", "title": "guard pull → tripod sweep (intro) — sbg pdx"}, {"id": "KzEoF49h-Ic", "title": "ankle pick (nogi) — chewjitsu"}, {"id": "G499sHSEk3o", "title": "osoto gari basics — shintaro higashi"}, {"id": "7igJLHdcg1I", "title": "double‑leg (head‑inside) — lachlan giles / absolute mma"}, {"id": "KdiebUfgQ98", "title": "upright guard 101 (passing principles) — matt thornton / sbg pdx"}, {"id": "spL-Jx77kuI", "title": "principled approach to passing open guard — sbg pdx"}, {"id": "Z5h5SQP2eYM", "title": "double‑lapel knee‑cut pass — sbg content"}, {"id": "MKKo5N_zBGY", "title": "toreando / bullfighter pass — bjj basics"}, {"id": "aywRab9xQWY", "title": "knee‑on‑belly essentials (nogi) — matt thornton / sbg pdx"}, {"id": "PjLQtKaMqYI", "title": "knee‑on‑belly fundamentals (gi) — sbg (phillipe gentry)"}, {"id": "BlKFTGpznsE", "title": "scissor sweep: always get on top — sbg pdx"}, {"id": "hm2WprUvKBU", "title": "hip‑bump sweep: use your legs — matt thornton / sbg"}, {"id": "R79gH7mxdFQ", "title": "hip‑bump sweep: quick demo — sbg pdx"}, {"id": "H9d7QiXhuws", "title": "double‑ankle sweep: 3 mistakes (fixes) — sbg pdx"}, {"id": "UQgjc4Z1PSU", "title": "double‑ankle sweep (classic) — lucas lepri"}, {"id": "ZruKXPvOYts", "title": "cross‑collar choke details — matt thornton / sbg pdx"}, {"id": "ibDZrtYfZBc", "title": "armbar from high mount (low‑risk) — sbg pdx"}, {"id": "WDIUeCp_6dY", "title": "armbar from closed guard — sbg pdx"}, {"id": "Kyp3Qb7YzVI", "title": "triangle choke (principles) — sbg pdx (teach NO head‑pull)"}, {"id": "X5OrEPQCrjk", "title": "rear naked choke finishing — lachlan giles / absolute"}, {"id": "XFq4bZyNeLg", "title": "elbow‑knee escape: essential details — matt thornton / sbg"}, {"id": "OLkWfc12jZg", "title": "bridge & roll (upa): why it fails — matt thornton / sbg"}, {"id": "p_c8rQ5TE5Y", "title": "ultimate upa (beating hooks) — matt thornton / sbg"}, {"id": "TBXP5w1Nu1k", "title": "a1) guard pull (contact first) — sbg pdx"}, {"id": "BlKFTGpznsE", "title": "a2) scissor sweep — sbg pdx"}, {"id": "xGEzKBnDa7o", "title": "a3) cross‑collar choke — sbg pdx (perfect the craft)"}, {"id": "TBXP5w1Nu1k", "title": "b1) guard pull (contact first) — sbg pdx"}, {"id": "hm2WprUvKBU", "title": "b2) hip‑bump sweep — matt thornton / sbg"}, {"id": "ibDZrtYfZBc", "title": "b3) armbar from mount — sbg pdx"}, {"id": "KzEoF49h-Ic", "title": "c1) ankle pick — chewjitsu"}, {"id": "Z5h5SQP2eYM", "title": "c2) knee‑cut pass — sbg"}, {"id": "aywRab9xQWY", "title": "c3) knee‑on‑belly — sbg pdx"}, {"id": "MKKo5N_zBGY", "title": "d1) toreando pass — basics"}, {"id": "aywRab9xQWY", "title": "d2) knee‑on‑belly — sbg pdx"}, {"id": "WxT0zgZM9Xk", "title": "d3) gift‑wrap (americana threat) — sbg pdx"}, {"id": "X5OrEPQCrjk", "title": "d4) rear naked choke — lachlan giles"}, {"id": "H9d7QiXhuws", "title": "e1) they stand: double‑ankle sweep (fixes) — sbg pdx"}, {"id": "UQgjc4Z1PSU", "title": "e2) double‑ankle sweep (classic) — lepri"}, {"id": "Z5h5SQP2eYM", "title": "e3) knee‑cut to finish — sbg"}]
+      videos: [{"id": "TBXP5w1Nu1k", "title": "guard pull (safe) – you're not doomed under crossface — sbg pdx"}, {"id": "Xho4TLLx_Kg", "title": "guard pull → scissor sweep (points & strategy) — sbg pdx"}, {"id": "4mj2Y7VTuMo", "title": "guard pull → tripod sweep (intro) — sbg pdx"}, {"id": "KzEoF49h-Ic", "title": "ankle pick (nogi) — chewjitsu"}, {"id": "G499sHSEk3o", "title": "osoto gari basics — shintaro higashi"}, {"id": "7igJLHdcg1I", "title": "double‑leg (head‑inside) — lachlan giles / absolute mma"}, {"id": "KdiebUfgQ98", "title": "upright guard 101 (passing principles) — matt thornton / sbg pdx"}, {"id": "spL-Jx77kuI", "title": "principled approach to passing open guard — sbg pdx"}, {"id": "Z5h5SQP2eYM", "title": "double‑lapel knee‑cut pass — sbg content"}, {"id": "MKKo5N_zBGY", "title": "toreando / bullfighter pass — bjj basics"}, {"id": "aywRab9xQWY", "title": "knee‑on‑belly essentials (nogi) — matt thornton / sbg pdx"}, {"id": "PjLQtKaMqYI", "title": "knee‑on‑belly fundamentals (gi) — sbg (phillipe gentry)"}, {"id": "BlKFTGpznsE", "title": "scissor sweep: always get on top — sbg pdx"}, {"id": "hm2WprUvKBU", "title": "hip‑bump sweep: use your legs — matt thornton / sbg"}, {"id": "R79gH7mxdFQ", "title": "hip‑bump sweep: quick demo — sbg pdx"}, {"id": "H9d7QiXhuws", "title": "double‑ankle sweep: 3 mistakes (fixes) — sbg pdx"}, {"id": "UQgjc4Z1PSU", "title": "double‑ankle sweep (classic) — lucas lepri"}, {"id": "ZruKXPvOYts", "title": "cross‑collar choke details — matt thornton / sbg pdx"}, {"id": "ibDZrtYfZBc", "title": "armbar from high mount (low‑risk) — sbg pdx"}, {"id": "WDIUeCp_6dY", "title": "armbar from closed guard — sbg pdx"}, {"id": "Kyp3Qb7YzVI", "title": "triangle choke (principles) — sbg pdx (teach NO head‑pull)"}, {"id": "X5OrEPQCrjk", "title": "rear naked choke finishing — lachlan giles / absolute"}, {"id": "XFq4bZyNeLg", "title": "elbow‑knee escape: essential details — matt thornton / sbg"}, {"id": "OLkWfc12jZg", "title": "bridge & roll (upa): why it fails — matt thornton / sbg"}, {"id": "p_c8rQ5TE5Y", "title": "ultimate upa (beating hooks) — matt thornton / sbg"}, {"id": "TBXP5w1Nu1k", "title": "a1) guard pull (contact first) — sbg pdx"}, {"id": "BlKFTGpznsE", "title": "a2) scissor sweep — sbg pdx"}, {"id": "xGEzKBnDa7o", "title": "a3) cross‑collar choke — sbg pdx (perfect the craft)"}, {"id": "TBXP5w1Nu1k", "title": "b1) guard pull (contact first) — sbg pdx"}, {"id": "hm2WprUvKBU", "title": "b2) hip‑bump sweep — matt thornton / sbg"}, {"id": "ibDZrtYfZBc", "title": "b3) armbar from mount — sbg pdx"}, {"id": "KzEoF49h-Ic", "title": "c1) ankle pick — chewjitsu"}, {"id": "Z5h5SQP2eYM", "title": "c2) knee‑cut pass — sbg"}, {"id": "aywRab9xQWY", "title": "c3) knee‑on‑belly — sbg pdx"}, {"id": "MKKo5N_zBGY", "title": "d1) toreando pass — basics"}, {"id": "aywRab9xQWY", "title": "d2) knee‑on‑belly — sbg pdx"}, {"id": "WxT0zgZM9Xk", "title": "d3) gift‑wrap (americana threat) — sbg pdx"}, {"id": "X5OrEPQCrjk", "title": "d4) rear naked choke — lachlan giles"}, {"id": "H9d7QiXhuws", "title": "e1) they stand: double‑ankle sweep (fixes) — sbg pdx"}, {"id": "UQgjc4Z1PSU", "title": "e2) double‑ankle sweep (classic) — lepri"}, {"id": "Z5h5SQP2eYM", "title": "e3) knee‑cut to finish — sbg"}],
+      sections: [
+        { code: 'standup', title: 'stand‑up entries (youth‑legal only)' },
+        { code: 'passes', title: 'passes (principles + reps)' },
+        { code: 'kneeonbelly', title: 'knee‑on‑belly' },
+        { code: 'sweeps', title: 'sweeps (closed + standing)' },
+        { code: 'finishes', title: 'finishes (safe for kids)' },
+        { code: 'escapes', title: 'safety + escapes' },
+        { code: 'chains', title: 'chains to drill' },
+        { code: 'uncat', title: 'uncategorized (new)' }
+      ],
+      // mapping by video id for grouping (non‑chain instances). chain‑labeled titles go to "chains" automatically.
+      catMap: {
+        "TBXP5w1Nu1k":"standup","Xho4TLLx_Kg":"standup","4mj2Y7VTuMo":"standup","KzEoF49h-Ic":"standup","G499sHSEk3o":"standup","7igJLHdcg1I":"standup",
+        "KdiebUfgQ98":"passes","spL-Jx77kuI":"passes","Z5h5SQP2eYM":"passes","MKKo5N_zBGY":"passes",
+        "aywRab9xQWY":"kneeonbelly","PjLQtKaMqYI":"kneeonbelly",
+        "BlKFTGpznsE":"sweeps","hm2WprUvKBU":"sweeps","R79gH7mxdFQ":"sweeps","H9d7QiXhuws":"sweeps","UQgjc4Z1PSU":"sweeps",
+        "ZruKXPvOYts":"finishes","ibDZrtYfZBc":"finishes","WDIUeCp_6dY":"finishes","Kyp3Qb7YzVI":"finishes","X5OrEPQCrjk":"finishes","xGEzKBnDa7o":"finishes","WxT0zgZM9Xk":"finishes",
+        "XFq4bZyNeLg":"escapes","OLkWfc12jZg":"escapes","p_c8rQ5TE5Y":"escapes"
+      }
     };
 
     const YT_HOST = 'https://www.youtube-nocookie.com';
@@ -97,40 +130,64 @@
     let parentMode = false;
     let current = null;
 
-    function save() { localStorage.setItem(LS_KEYS.videos, JSON.stringify(videos)); }
-    function saveCounts() { localStorage.setItem(LS_KEYS.counts, JSON.stringify(counts)); }
+    // helpers
+    const isChainTitle = (t) => /^[abcde]\d\)/i.test(t || '');
+    function videosFor(code) {
+      if (code === 'chains') return videos.filter(v => isChainTitle(v.title));
+      if (code === 'uncat') return videos.filter(v => !isChainTitle(v.title) && !DEFAULTS.catMap[v.id]);
+      return videos.filter(v => !isChainTitle(v.title) && DEFAULTS.catMap[v.id] === code);
+    }
 
-    function parseYouTubeId(url) {
-      try {
-        if (!url) return null;
-        url = url.trim();
-        if (/^[-_a-zA-Z0-9]{11}$/.test(url)) return url;
-        const u = new URL(url);
-        if (u.hostname.includes('youtu.be')) return u.pathname.slice(1);
-        if (u.searchParams.get('v')) return u.searchParams.get('v');
-        const m = u.pathname.match(/\/embed\/([\w-]{11})/);
-        if (m) return m[1];
-      } catch(e) { }
-      return null;
+    function makeCard(v) {
+      const c = document.createElement('div');
+      c.className = 'card';
+      c.innerHTML = `
+        <img class="thumb" src="${THUMB(v.id)}" alt="thumbnail">
+        <div class="meta">
+          <div class="name">${v.title || 'untitled'}</div>
+          <div class="count">watched ×${counts[v.id] || 0}</div>
+        </div>
+      `;
+      c.addEventListener('click', () => openPlayer(v));
+      return c;
     }
 
     function render() {
-      const g = qs('#grid');
-      g.innerHTML = '';
-      videos.forEach((v, i) => {
-        const c = document.createElement('div');
-        c.className = 'card';
-        c.dataset.index = i;
-        c.innerHTML = `
-          <img class="thumb" src="${THUMB(v.id)}" alt="thumbnail">
-          <div class="meta">
-            <div class="name">${v.title || 'untitled'}</div>
-            <div class="count">watched ×${counts[v.id] || 0}</div>
-          </div>
-        `;
-        c.addEventListener('click', () => { openPlayer(v); });
-        g.appendChild(c);
+      const container = qs('#sections');
+      container.innerHTML = '';
+      DEFAULTS.sections.forEach(sec => {
+        const list = videosFor(sec.code);
+        if (!list.length && sec.code !== 'uncat') return; // hide empty sections except uncat (so you can see where new stuff lands)
+
+        const d = document.createElement('details');
+        d.className = 'section';
+        d.dataset.code = sec.code;
+
+        const s = document.createElement('summary');
+        s.innerHTML = `<div>${sec.title}<span class="sub">(${list.length})</span></div><div class="chev">›</div>`;
+        d.appendChild(s);
+
+        const g = document.createElement('div');
+        g.className = 'grid';
+        list.forEach(v => g.appendChild(makeCard(v)));
+        d.appendChild(g);
+
+        container.appendChild(d);
       });
+
+      // only one open at once
+      qsa('details.section').forEach(el => {
+        el.addEventListener('toggle', () => {
+          if (el.open) {
+            qsa('details.section').forEach(o => { if (o !== el) o.removeAttribute('open'); });
+            setTimeout(() => { el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 0);
+          }
+        });
+      });
+
+      // open the first section with content by default
+      const first = qsa('details.section')[0];
+      if (first && !qsa('details.section[open]').length) first.setAttribute('open', '');
     }
 
     function openPlayer(v) {
@@ -142,23 +199,33 @@
     }
 
     function closePlayer() { const f = qs('#yt'); f.src = 'about:blank'; qs('#player').close(); }
+    function incCount(id) { counts[id] = (counts[id] || 0) + 1; localStorage.setItem(LS_KEYS.counts, JSON.stringify(counts)); render(); }
 
-    function incCount(id) { counts[id] = (counts[id] || 0) + 1; saveCounts(); render(); }
-
+    // events
     window.addEventListener('message', (e) => {
       if (!e.origin.includes('youtube')) return;
       try {
         const data = typeof e.data === 'string' ? JSON.parse(e.data) : e.data;
         if (data && data.event === 'onStateChange' && data.info === 0 && current) incCount(current.id);
         else if (data && data.event === 'infoDelivery' && data.info && data.info.playerState === 0 && current) incCount(current.id);
-      } catch (err) { /* ignore */ }
+      } catch (err) { }
     });
 
-    qs('#close').addEventListener('click', () => closePlayer());
+    qs('#close').addEventListener('click', closePlayer);
     qs('#markWatched').addEventListener('click', () => { if (current) incCount(current.id); });
-    qs('#reset').addEventListener('click', () => { if (confirm('reset watch counts on this device?')) { counts = {}; saveCounts(); render(); } });
-    qs('#shuffle').addEventListener('click', () => { if (videos.length) openPlayer(videos[Math.floor(Math.random()*videos.length)]); });
+    qs('#reset').addEventListener('click', () => { if (confirm('reset watch counts on this device?')) { counts = {}; localStorage.setItem(LS_KEYS.counts, JSON.stringify(counts)); render(); } });
 
+    qs('#shuffle').addEventListener('click', () => {
+      // if a section is open, shuffle within that; else global
+      const open = qs('details.section[open]');
+      let pool = videos.slice();
+      if (open) pool = videosFor(open.dataset.code);
+      if (!pool.length) return;
+      const v = pool[Math.floor(Math.random() * pool.length)];
+      openPlayer(v);
+    });
+
+    // parent mode
     const parentPanel = qs('#parentPanel');
     function toggleParent() {
       if (parentPanel.style.display === 'block') { parentPanel.style.display = 'none'; return; }
@@ -168,20 +235,41 @@
     }
     qs('#parent').addEventListener('click', toggleParent);
 
+    function parseYouTubeId(url) {
+      try {
+        if (!url) return null;
+        url = url.trim();
+        if (/^[-_a-zA-Z0-9]{11}$/.test(url)) return url;
+        const u = new URL(url);
+        if (u.hostname.includes('youtu.be')) return u.pathname.slice(1);
+        if (u.searchParams.get('v')) return u.searchParams.get('v');
+        const m = u.pathname.match(/\/embed\/([\w-]{11})/);
+        if (m) return m[1];
+      } catch(e) {}
+      return null;
+    }
+
     qs('#add').addEventListener('click', () => {
       const url = qs('#newUrl').value.trim();
       const title = qs('#newTitle').value.trim();
       const id = parseYouTubeId(url);
       if (!id) return alert('could not parse youtube url');
       if (!title) return alert('title?');
-      videos.push({ id, title }); save(); render();
+      videos.push({ id, title });
+      localStorage.setItem(LS_KEYS.videos, JSON.stringify(videos));
       qs('#newUrl').value=''; qs('#newTitle').value='';
+      render();
     });
 
     qs('#deleteBtn').addEventListener('click', () => {
       if (!current) return alert('open a video first, then delete');
-      const i = videos.findIndex(v => v.id === current.id);
-      if (i>=0 && confirm('delete this video from list?')) { videos.splice(i,1); save(); closePlayer(); render(); }
+      const i = videos.findIndex(v => v.id === current.id && v.title === current.title);
+      // delete by id+title to avoid removing duplicates used in chains
+      if (i>=0 && confirm('delete this video from list?')) {
+        videos.splice(i,1);
+        localStorage.setItem(LS_KEYS.videos, JSON.stringify(videos));
+        closePlayer(); render();
+      }
     });
 
     qs('#exportBtn').addEventListener('click', async () => {
@@ -196,8 +284,8 @@
       if (!txt) return;
       try {
         const obj = JSON.parse(txt);
-        if (Array.isArray(obj.videos)) { videos = obj.videos; save(); }
-        if (obj.counts && typeof obj.counts === 'object') { counts = obj.counts; saveCounts(); }
+        if (Array.isArray(obj.videos)) { videos = obj.videos; localStorage.setItem(LS_KEYS.videos, JSON.stringify(videos)); }
+        if (obj.counts && typeof obj.counts === 'object') { counts = obj.counts; localStorage.setItem(LS_KEYS.counts, JSON.stringify(counts)); }
         render();
       } catch(e) { alert('bad json'); }
     });
